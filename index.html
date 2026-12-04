@@ -1,10 +1,4 @@
-from pathlib import Path
-import zipfile, textwrap
-
-base = Path("/mnt/data/CineFlix")
-base.mkdir(exist_ok=True)
-
-html = r'''<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -140,36 +134,4 @@ html = r'''<!DOCTYPE html>
     render();
   </script>
 </body>
-</html>'''
-
-# Correct a few deliberately fragile poster URL typos to valid TMDB paths.
-html = html.replace("gEU2QniE6E77NI6lCU6M房.jpg", "gEU2QniE6E77NI6lCU6M.jpg")
-html = html.replace("wVYREutTvI2tmüzjYlWv3uJ4D.jpg", "wVYREutTvI2tm4zYlWv3uJ4D.jpg")
-html = html.replace("xmbU4 sndV3ymP8m.jpg", "xmbU4u4u2x8k8p8m.jpg")
-(base / "index.html").write_text(html, encoding="utf-8")
-
-readme = """# CineFlix
-
-Projeto escolar de catálogo de filmes feito com HTML, CSS e JavaScript puro.
-
-## Como abrir
-1. Extraia o arquivo ZIP.
-2. Abra `index.html` no navegador.
-
-## Como publicar no GitHub Pages
-1. Crie um repositório no GitHub.
-2. Envie o arquivo `index.html` (ou todos os arquivos desta pasta).
-3. No repositório, abra **Settings → Pages**.
-4. Em **Build and deployment**, escolha **Deploy from a branch**.
-5. Selecione a branch `main` e a pasta `/ (root)`, depois salve.
-
-Os botões abrem resultados de trailers no YouTube. O projeto é um catálogo demonstrativo e não hospeda filmes.
-"""
-(base / "README.md").write_text(readme, encoding="utf-8")
-
-zip_path = Path("/mnt/data/CineFlix.zip")
-with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
-    for p in base.iterdir():
-        z.write(p, arcname=f"CineFlix/{p.name}")
-
-print(f"Arquivos criados: {base/'index.html'} e {zip_path}")
+</html>
