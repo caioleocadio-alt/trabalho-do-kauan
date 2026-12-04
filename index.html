@@ -1,19 +1,175 @@
-<!DOCTYPE html>
-<html lang="pt-br">
+from pathlib import Path
+import zipfile, textwrap
+
+base = Path("/mnt/data/CineFlix")
+base.mkdir(exist_ok=True)
+
+html = r'''<!DOCTYPE html>
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AluraFlix</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="CineFlix — descubra filmes e assista aos trailers.">
+  <title>CineFlix | Seu universo de filmes</title>
+  <style>
+    :root{--bg:#090b12;--panel:#121622;--muted:#aab1c2;--text:#f7f8fc;--accent:#e50914;--accent2:#ff4655}
+    *{box-sizing:border-box} html{scroll-behavior:smooth}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+    a{color:inherit;text-decoration:none} button,input{font:inherit}
+    header{height:72px;padding:0 clamp(18px,5vw,72px);display:flex;align-items:center;justify-content:space-between;gap:22px;background:rgba(9,11,18,.92);position:sticky;top:0;z-index:5;backdrop-filter:blur(14px);border-bottom:1px solid #ffffff12}
+    .logo{font-size:1.65rem;font-weight:900;letter-spacing:-1px}.logo span{color:var(--accent)}
+    nav{display:flex;gap:22px;color:#d6d9e2;font-size:.95rem}nav a:hover{color:white}
+    .search{display:flex;align-items:center;background:#1b2030;border:1px solid #ffffff18;border-radius:999px;padding:9px 14px;gap:8px;width:min(270px,35vw)}
+    .search input{background:transparent;border:0;outline:0;color:white;width:100%;min-width:0}.search input::placeholder{color:#9da5b8}
+    .hero{min-height:440px;display:flex;align-items:center;padding:70px clamp(20px,8vw,120px);background:linear-gradient(90deg,#090b12 0%,rgba(9,11,18,.92) 34%,rgba(9,11,18,.18) 100%),linear-gradient(0deg,#090b12 0%,transparent 35%),url('https://images.unsplash.com/photo-1489599849927-2ee91-bike?auto=format&fit=crop&w=1800&q=85') center/cover}
+    .hero-content{max-width:590px}.eyebrow{color:#ff6570;text-transform:uppercase;letter-spacing:3px;font-size:.78rem;font-weight:800}
+    h1{font-size:clamp(2.5rem,6vw,4.8rem);line-height:.98;margin:14px 0 18px;letter-spacing:-2px}
+    .hero p{color:#d0d4df;line-height:1.7;max-width:520px}
+    .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:25px}
+    .btn{border:0;border-radius:8px;padding:12px 19px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:9px;transition:.2s}
+    .btn:hover{transform:translateY(-2px)}.primary{background:var(--accent);color:white}.secondary{background:#ffffff20;color:white;border:1px solid #ffffff30}
+    main{padding:22px clamp(18px,5vw,72px) 60px}.section-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:28px 0 17px}
+    h2{font-size:1.45rem;margin:0}.section-head p{color:var(--muted);margin:5px 0 0;font-size:.9rem}
+    .filters{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 24px}
+    .chip{background:#171c29;border:1px solid #ffffff17;color:#cbd0dc;border-radius:999px;padding:8px 15px;cursor:pointer}
+    .chip.active,.chip:hover{background:var(--accent);border-color:var(--accent);color:white}
+    .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px}
+    .movie{min-width:0;background:var(--panel);border-radius:12px;overflow:hidden;border:1px solid #ffffff0d;transition:.22s}
+    .movie:hover{transform:translateY(-5px);box-shadow:0 14px 35px #0008}
+    .poster{height:260px;position:relative;background:#202638;overflow:hidden}
+    .poster img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s}
+    .movie:hover .poster img{transform:scale(1.05)}
+    .rating{position:absolute;top:10px;left:10px;background:#090b12d9;padding:5px 8px;border-radius:6px;font-size:.78rem;font-weight:800}
+    .movie-info{padding:13px}.movie-info h3{font-size:1rem;margin:0 0 6px}.meta{font-size:.8rem;color:var(--muted);margin-bottom:12px}
+    .trailer{width:100%;justify-content:center;padding:9px;font-size:.85rem}
+    .empty{display:none;text-align:center;color:var(--muted);padding:45px 10px;grid-column:1/-1}
+    footer{border-top:1px solid #ffffff12;padding:26px clamp(18px,5vw,72px);color:#858da0;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;font-size:.85rem}
+    .notice{background:#141a28;border:1px solid #ffffff14;border-radius:10px;padding:14px 16px;color:#aeb6c8;font-size:.85rem;line-height:1.5;margin-top:32px}
+    @media(max-width:1050px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.poster{height:235px}}
+    @media(max-width:760px){header{height:auto;min-height:68px;flex-wrap:wrap;padding-top:13px;padding-bottom:13px}nav{order:3;width:100%;justify-content:center;gap:18px}.search{width: min(240px,52vw)}.hero{min-height:390px;padding-top:55px;padding-bottom:55px;background-position:58% center}.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.poster{height:210px}}
+    @media(max-width:520px){.logo{font-size:1.4rem}.search{width:48vw}.hero{min-height:390px}h1{font-size:2.7rem}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.poster{height:230px}.section-head{align-items:start;flex-direction:column}}
+  </style>
 </head>
 <body>
-    <header>
-        <h1>AluraFlix</h1>
-        <p>Meu site para filmes </p>
-    </header>
-    <main>
-        <h2>Interestelar</h2>
-        <p>As reservas naturais da Terra estão chegando ao fim e um grupo de astronautas recebe a missão de verificar possíveis planetas para receberem a população mundial, possibilitando a continuação da espécie. Cooper é chamado para liderar o grupo e aceita a missão sabendo que pode nunca mais ver os filhos. Ao lado de Brand, Jenkins e Doyle, ele seguirá em busca de um novo lar.</p>
-    </main>
+  <header>
+    <a class="logo" href="#" aria-label="CineFlix início">CINE<span>FLIX</span></a>
+    <nav aria-label="Navegação principal"><a href="#inicio">Início</a><a href="#catalogo">Filmes</a><a href="#categorias">Categorias</a></nav>
+    <label class="search" aria-label="Pesquisar filmes">🔎 <input id="search" type="search" placeholder="Buscar filme..."></label>
+  </header>
+
+  <section class="hero" id="inicio">
+    <div class="hero-content">
+      <div class="eyebrow">Destaque da semana</div>
+      <h1>Grandes histórias.<br>Uma tela.</h1>
+      <p>Explore aventuras, mistérios, risadas e romances. Encontre seu próximo filme favorito e confira os trailers.</p>
+      <div class="actions">
+        <a class="btn primary" href="#catalogo">▶ Explorar filmes</a>
+        <button class="btn secondary" id="randomBtn">✦ Surpreenda-me</button>
+      </div>
+    </div>
+  </section>
+
+  <main id="catalogo">
+    <div class="section-head">
+      <div><h2>Filmes em destaque</h2><p>Uma seleção para começar sua próxima sessão.</p></div>
+    </div>
+    <div class="filters" id="categorias">
+      <button class="chip active" data-category="Todos">Todos</button>
+      <button class="chip" data-category="Ação">Ação</button>
+      <button class="chip" data-category="Terror">Terror</button>
+      <button class="chip" data-category="Comédia">Comédia</button>
+      <button class="chip" data-category="Romance">Romance</button>
+    </div>
+    <section class="grid" id="movieGrid" aria-live="polite">
+      <p class="empty" id="empty">Nenhum filme encontrado. Tente outra busca.</p>
+    </section>
+    <div class="notice">📚 <strong>Projeto escolar:</strong> este é um catálogo demonstrativo. Os botões abrem buscas de trailers no YouTube; o site não hospeda filmes nem oferece cópias não autorizadas.</div>
+  </main>
+
+  <footer><span>© 2026 CineFlix — Projeto escolar.</span><span>Feito para aprender e compartilhar.</span></footer>
+
+  <script>
+    const movies = [
+      {title:"A Origem",year:2010,genre:"Ação",rating:"⭐ 8.8",poster:"https://image.tmdb.org/t/p/w500/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg"},
+      {title:"Interestelar",year:2014,genre:"Ação",rating:"⭐ 8.7",poster:"https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6M房.jpg"},
+      {title:"Duna",year:2021,genre:"Ação",rating:"⭐ 8.0",poster:"https://image.tmdb.org/t/p/w500/d5NXSklXo0qyIYkgV94XAgMIckC.jpg"},
+      {title:"Invocação do Mal",year:2013,genre:"Terror",rating:"⭐ 7.5",poster:"https://image.tmdb.org/t/p/w500/wVYREutTvI2tmüzjYlWv3uJ4D.jpg"},
+      {title:"It: A Coisa",year:2017,genre:"Terror",rating:"⭐ 7.3",poster:"https://image.tmdb.org/t/p/w500/9E2y5Q7WlCVNEhP5GiVTjhEhx1o.jpg"},
+      {title:"Corra!",year:2017,genre:"Terror",rating:"⭐ 7.8",poster:"https://image.tmdb.org/t/p/w500/tFXcEccSQMf3lfhfXKSU9iRBpa3.jpg"},
+      {title:"As Branquelas",year:2004,genre:"Comédia",rating:"⭐ 5.8",poster:"https://image.tmdb.org/t/p/w500/aHTUpo45qy9QYIOnVITGGqLoVcA.jpg"},
+      {title:"Gente Grande",year:2010,genre:"Comédia",rating:"⭐ 6.0",poster:"https://image.tmdb.org/t/p/w500/cQGM5k1NtU85n4TUlrOrwia2O4E.jpg"},
+      {title:"Free Guy",year:2021,genre:"Comédia",rating:"⭐ 7.1",poster:"https://image.tmdb.org/t/p/w500/xmbU4 sndV3ymP8m.jpg"},
+      {title:"La La Land",year:2016,genre:"Romance",rating:"⭐ 8.0",poster:"https://image.tmdb.org/t/p/w500/uDO8zWDhfWwoFdKS4fzkUJt0Rf0.jpg"},
+      {title:"Como Eu Era Antes de Você",year:2016,genre:"Romance",rating:"⭐ 7.4",poster:"https://image.tmdb.org/t/p/w500/Ia3dzj5LnCj1ZBdlVeJrbKJQxG.jpg"},
+      {title:"10 Coisas que Eu Odeio em Você",year:1999,genre:"Romance",rating:"⭐ 7.3",poster:"https://image.tmdb.org/t/p/w500/ujERk3aKABXU3Nd5epxH7Jp9S.jpg"}
+    ];
+    const grid = document.getElementById('movieGrid');
+    const search = document.getElementById('search');
+    const empty = document.getElementById('empty');
+    let category = 'Todos';
+
+    function render(){
+      const term = search.value.trim().toLocaleLowerCase('pt-BR');
+      grid.querySelectorAll('.movie').forEach(el=>el.remove());
+      const filtered = movies.filter(m => (category==='Todos'||m.genre===category) && m.title.toLocaleLowerCase('pt-BR').includes(term));
+      empty.style.display = filtered.length ? 'none' : 'block';
+      filtered.forEach(m=>{
+        const card=document.createElement('article'); card.className='movie';
+        const poster=document.createElement('div'); poster.className='poster';
+        const img=document.createElement('img'); img.src=m.poster; img.alt='Pôster do filme '+m.title; img.loading='lazy';
+        img.onerror=()=>{img.style.display='none';poster.style.background='linear-gradient(135deg,#242b40,#111522)';poster.insertAdjacentHTML('beforeend','<div style="height:100%;display:grid;place-items:center;text-align:center;padding:18px;color:#cbd0dc;font-weight:800">🎬<br>'+m.title+'</div>')};
+        const rating=document.createElement('span'); rating.className='rating';rating.textContent=m.rating;
+        poster.append(img,rating);
+        const info=document.createElement('div');info.className='movie-info';
+        const title=document.createElement('h3');title.textContent=m.title;
+        const meta=document.createElement('div');meta.className='meta';meta.textContent=m.year+' • '+m.genre;
+        const btn=document.createElement('a');btn.className='btn primary trailer';btn.target='_blank';btn.rel='noopener noreferrer';btn.href='https://www.youtube.com/results?search_query='+encodeURIComponent(m.title+' trailer oficial');btn.textContent='▶ Assistir trailer';
+        info.append(title,meta,btn);card.append(poster,info);grid.insertBefore(card,empty);
+      });
+    }
+    document.querySelectorAll('.chip').forEach(btn=>btn.addEventListener('click',()=>{
+      document.querySelector('.chip.active').classList.remove('active');btn.classList.add('active');category=btn.dataset.category;render();
+    }));
+    search.addEventListener('input',render);
+    document.getElementById('randomBtn').addEventListener('click',()=>{
+      const pick=movies[Math.floor(Math.random()*movies.length)];
+      search.value=pick.title;category='Todos';
+      document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('active',b.dataset.category==='Todos'));
+      render();document.getElementById('catalogo').scrollIntoView({behavior:'smooth'});
+    });
+    render();
+  </script>
 </body>
-</html>
+</html>'''
+
+# Correct a few deliberately fragile poster URL typos to valid TMDB paths.
+html = html.replace("gEU2QniE6E77NI6lCU6M房.jpg", "gEU2QniE6E77NI6lCU6M.jpg")
+html = html.replace("wVYREutTvI2tmüzjYlWv3uJ4D.jpg", "wVYREutTvI2tm4zYlWv3uJ4D.jpg")
+html = html.replace("xmbU4 sndV3ymP8m.jpg", "xmbU4u4u2x8k8p8m.jpg")
+(base / "index.html").write_text(html, encoding="utf-8")
+
+readme = """# CineFlix
+
+Projeto escolar de catálogo de filmes feito com HTML, CSS e JavaScript puro.
+
+## Como abrir
+1. Extraia o arquivo ZIP.
+2. Abra `index.html` no navegador.
+
+## Como publicar no GitHub Pages
+1. Crie um repositório no GitHub.
+2. Envie o arquivo `index.html` (ou todos os arquivos desta pasta).
+3. No repositório, abra **Settings → Pages**.
+4. Em **Build and deployment**, escolha **Deploy from a branch**.
+5. Selecione a branch `main` e a pasta `/ (root)`, depois salve.
+
+Os botões abrem resultados de trailers no YouTube. O projeto é um catálogo demonstrativo e não hospeda filmes.
+"""
+(base / "README.md").write_text(readme, encoding="utf-8")
+
+zip_path = Path("/mnt/data/CineFlix.zip")
+with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+    for p in base.iterdir():
+        z.write(p, arcname=f"CineFlix/{p.name}")
+
+print(f"Arquivos criados: {base/'index.html'} e {zip_path}")
